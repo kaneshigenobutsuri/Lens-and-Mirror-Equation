@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>レンズの写像公式シミュレーション</title>
+    <style>
+        :root {
+            --primary: #3498db;
+            --danger: #e74c3c;
+            --success: #2ecc71;
+            --purple: #9b59b6;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --bg: #f8f9fa;
+            --panel-bg: #ffffff;
+            --border: #dee2e6;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg);
+            color: var(--dark);
+            overflow: hidden; /* 全体のプルダウン更新などを防止 */
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column; /* 縦並びに変更 */
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .canvas-container {
+            height: 66.67vh; /* 上2/3 */
+            width: 100%;
+            position: relative;
+            background-color: #fff;
+            touch-action: auto; 
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls-panel {
+            height: 33.33vh; /* 下1/3 */
+            width: 100%;
+            background-color: var(--panel-bg);
+            border-top: 1px solid var(--border);
+            padding: 15px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+            z-index: 10;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            gap: 15px;
+        }
+
+        .controls-header {
+            width: 100%;
+            margin-bottom: 0px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 1.2em;
+            margin: 0;
+            color: var(--dark);
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group {
+            flex: 1;
+            min-width: 220px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 0;
+        }
+
+        h2 {
+            font-size: 1em;
+            margin-top: 0;
+            margin-bottom: 12px;
+            color: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 8px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
+        }
+
+        select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 0.9em;
+            background-color: #fff;
+            min-height: 36px;
+        }
+        
+        .header-controls select {
+            width: auto;
+        }
+
+        .preset-btn {
+            padding: 6px 12px;
+            font-size: 0.85em;
+            background-color: var(--purple);
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        
+        .preset-btn:hover {
+            background-color: #8e44ad;
+        }
+
+        .slider-container {
+            margin-bottom: 10px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        .slider-label span {
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        input[type=range] {
+            width: 100%;
+            margin: 0;
+            height: 24px; 
+            appearance: none;
+            background: transparent;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            margin-top: -7px; 
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #ddd;
+            border-radius: 2px;
+        }
+
+        .orientation-warning {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            color: #fff;
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            flex-direction: column;
+        }
+
+        .orientation-warning p {
+            font-size: 1.2em;
+            margin-top: 15px;
+            line-height: 1.5;
+        }
+
+        .icon-rotate {
+            width: 64px;
+            height: 64px;
+            border: 4px solid #fff;
+            border-radius: 8px;
+            position: relative;
+            animation: rotateIcon 2s infinite ease-in-out;
+        }
+
+        @keyframes rotateIcon {
+            0% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+            100% { transform: rotate(-90deg); }
+        }
+
+        @media (orientation: portrait) {
+            .orientation-warning {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 縦向き時の警告オーバーレイ -->
+    <div class="orientation-warning">
+        <div class="icon-rotate"></div>
+        <p>画面を横向きにして<br>ご使用ください</p>
+    </div>
+
+    <div class="container">
+        <!-- キャンバスエリア (上2/3) -->
+        <div class="canvas-container" id="canvas-container">
+            <canvas id="sim-canvas"></canvas>
+        </div>
+
+        <!-- コントロールパネル (下1/3) -->
+        <div class="controls-panel">
+            <div class="controls-header">
+                <h1>物体とレンズの設定</h1>
+                <div class="header-controls">
+                    <button id="btn-microscope" class="preset-btn">顕微鏡プリセット</button>
+                    <label for="mode-select" style="margin: 0; margin-left: 10px;">モード</label>
+                    <select id="mode-select">
+                        <option value="single">単一レンズ</option>
+                        <option value="combined">組み合わせレンズ</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h2>物体の設定</h2>
+                <div class="slider-container">
+                    <div class="slider-label">位置 <span id="val-a">150</span></div>
+                    <input type="range" id="slider-a" min="10" max="400" value="150" step="1" style="direction: rtl;">
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">高さ <span id="val-h">50</span></div>
+                    <input type="range" id="slider-h" min="10" max="150" value="50" step="1">
+                </div>
+            </div>
+
+            <div class="control-group" id="lens1-controls">
+                <h2>レンズ/鏡 1</h2>
+                <div class="form-group">
+                    <label for="type1-select">種類</label>
+                    <select id="type1-select">
+                        <option value="convex">凸レンズ</option>
+                        <option value="concave">凹レンズ</option>
+                        <option value="concave_mirror">凹面鏡</option>
+                        <option value="convex_mirror">凸面鏡</option>
+                    </select>
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">焦点距離 <span style="font-family: Arial; font-style: italic;">f₁</span> <span id="val-f1">100</span></div>
+                    <input type="range" id="slider-f1" min="20" max="250" value="100" step="1">
+                </div>
+            </div>
+
+            <div class="control-group" id="lens2-controls" style="display: none;">
+                <h2>レンズ 2</h2>
+                <div class="form-group">
+                    <label for="type2-select">種類</label>
+                    <select id="type2-select">
+                        <option value="convex">凸レンズ</option>
+                        <option value="concave">凹レンズ</option>
+                    </select>
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">焦点距離 <span style="font-family: Arial; font-style: italic;">f₂</span> <span id="val-f2">100</span></div>
+                    <input type="range" id="slider-f2" min="20" max="250" value="100" step="1">
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">レンズ 1 からの距離 <span id="val-d">200</span></div>
+                    <input type="range" id="slider-d" min="10" max="400" value="200" step="1">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 状態管理 ---
+        const state = {
+            mode: 'single', // 'single' | 'combined'
+            a: 150,         // 物体距離
+            h: 50,          // 物体高さ
+            type1: 'convex',// レンズ1の種類 ('convex' | 'concave')
+            f1_val: 100,    // レンズ1の焦点距離の絶対値
+            type2: 'convex',// レンズ2の種類
+            f2_val: 100,    // レンズ2の焦点距離の絶対値
+            d: 200          // レンズ間距離
+        };
+
+        // --- キャンバス設定 ---
+        const canvas = document.getElementById('sim-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        let cw = 0;
+        let ch = 0;
+
+        // オートスケール用変数
+        let drawScale = 1;
+        let drawOffsetX = 0;
+
+        // ユーザーズーム・パン用変数
+        let userScale = 1.0;
+        let userOffsetX = 0;
+        let userOffsetY = 0;
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            cw = rect.width;
+            ch = rect.height;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = cw * dpr;
+            canvas.height = ch * dpr;
+            ctx.scale(dpr, dpr);
+            canvas.style.width = `${cw}px`;
+            canvas.style.height = `${ch}px`;
+
+            // レンズの位置とスケールを固定化
+            // 物理座標系のX軸幅を約1200（-400 〜 800）、Y軸高さを約800（-400 〜 400）として画面に収める
+            let scaleX = cw / 1200;
+            let scaleY = ch / 800;
+            drawScale = Math.min(scaleX, scaleY);
+            
+            // レンズ1 (x=0) の位置を画面左から約 1/3 (33%) に固定
+            drawOffsetX = cw * 0.33;
+
+            // リサイズ時にズーム状態をリセット
+            userScale = 1.0;
+            userOffsetX = 0;
+            userOffsetY = 0;
+
+            render();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // 物理座標(x,y)をキャンバス座標に変換
+        // drawScale, drawOffsetX, さらに userScale, userOffsetX/Y を使用して画面内に収める
+        function toScreen(x, y) {
+            return {
+                x: (x * drawScale + drawOffsetX) * userScale + userOffsetX,
+                y: (ch / 2 - y * drawScale) * userScale + userOffsetY
+            };
+        }
+        
+        // 焦点距離の符号付き取得（凸レンズ・凹面鏡は正、凹レンズ・凸面鏡は負）
+        function getF(type, val) {
+            if (type === 'convex' || type === 'concave_mirror') return val;
+            return -val; // concave or convex_mirror
+        }
+
+        // 写像公式: 1/a + 1/b = 1/f より、像の位置と倍率を計算する関数
+        function calcLens(objX, objY, lensX, f, isMirror) {
+            let a = lensX - objX;
+            // 物体が焦点上にある場合（a = f）は像が無限遠になる
+            if (Math.abs(a - f) < 1e-5) {
+                return { exists: false, a: a, isParallel: true };
+            }
+            // b = (a * f) / (a - f)
+            let b = (a * f) / (a - f);
+            
+            // 鏡の場合、実像(b>0)は反射して光源側(左側)にできる
+            let imgX = isMirror ? (lensX - b) : (lensX + b);
+            
+            // 倍率 m = -b / a
+            let m = -b / a;
+            let imgY = objY * m;
+            
+            return { x: imgX, y: imgY, exists: true, a: a, b: b, m: m };
+        }
+
+        // --- 描画系 ---
+
+        // 直線の描画
+        function drawDashedLine(ctx, x1, y1, x2, y2, color, offsetY = 0) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            let p1 = toScreen(x1, y1); p1.y += offsetY;
+            let p2 = toScreen(x2, y2); p2.y += offsetY;
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // レンズと焦点の描画（うっすらとレンズ本体を描画）
+        function drawLens(ctx, x, f, type, h_phys, focusColor = '#3498db') {
+            let p = toScreen(x, 0);
+            let h = h_phys * drawScale * userScale; // スケール適用
+            let isMirror = type.includes('mirror');
+            
+            // HEXからRGBAへの変換ヘルパー
+            const hexToRgba = (hex, alpha) => {
+                let r = parseInt(hex.slice(1, 3), 16);
+                let g = parseInt(hex.slice(3, 5), 16);
+                let b = parseInt(hex.slice(5, 7), 16);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            };
+
+            // うっすらとしたレンズ・鏡本体の描画（引数のfocusColorに基づく）
+            ctx.fillStyle = isMirror ? 'rgba(149, 165, 166, 0.2)' : hexToRgba(focusColor, 0.15); 
+            ctx.strokeStyle = isMirror ? '#7f8c8d' : hexToRgba(focusColor, 0.4);
+            ctx.lineWidth = 1;
+
+            ctx.beginPath();
+            if (type === 'convex') {
+                let w = 20; // 凸レンズの中央の厚みの半分
+                // 凸レンズ: 2つの曲線で紡錘形を作る
+                ctx.moveTo(p.x, p.y - h);
+                ctx.quadraticCurveTo(p.x + w, p.y, p.x, p.y + h);
+                ctx.quadraticCurveTo(p.x - w, p.y, p.x, p.y - h);
+                ctx.fill();
+                ctx.stroke();
+            } else if (type === 'concave') {
+                // 凹レンズ: 端が太く、真ん中が細い鼓形
+                let edge_w = 12; // 端の厚みの半分
+                let center_w = 2; // 中央の厚みの半分
+                
+                ctx.moveTo(p.x - edge_w, p.y - h);
+                ctx.lineTo(p.x + edge_w, p.y - h);
+                ctx.quadraticCurveTo(p.x + center_w, p.y, p.x + edge_w, p.y + h);
+                ctx.lineTo(p.x - edge_w, p.y + h);
+                ctx.quadraticCurveTo(p.x - center_w, p.y, p.x - edge_w, p.y - h);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // 鏡の描画：中心が必ずp.xを通るように描画を調整
+                let w = 25; // 湾曲の度合い
+                let dw = (type === 'concave_mirror') ? -w : w; // 凹面鏡は端が左、凸面鏡は端が右
+                
+                // 反射面の弧
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#2c3e50';
+                ctx.beginPath();
+                ctx.moveTo(p.x + dw, p.y - h);
+                ctx.quadraticCurveTo(p.x - dw, p.y, p.x + dw, p.y + h);
+                ctx.stroke();
+
+                // 裏側のハッチング (斜線)
+                ctx.strokeStyle = '#7f8c8d';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let y = p.y - h + 10; y < p.y + h; y += 15) {
+                    let t = (y - (p.y - h)) / (2 * h);
+                    let clamped_t = Math.max(0, Math.min(1, t));
+                    // 鏡のカーブに沿ってハッチングの開始点を計算
+                    let arcX = p.x + dw * Math.pow(1 - 2 * clamped_t, 2);
+                    ctx.moveTo(arcX, y);
+                    ctx.lineTo(arcX + 8, y + 8);
+                }
+                ctx.stroke();
+            }
+
+            if (!isMirror) {
+                // レンズの軸線
+                ctx.strokeStyle = '#2c3e50';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y - h);
+                ctx.lineTo(p.x, p.y + h);
+                ctx.stroke();
+
+                // レンズの種類を示す矢印
+                ctx.fillStyle = '#2c3e50';
+                let arrowSize = 12;
+                if (type === 'convex') {
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y - h - 5); ctx.lineTo(p.x - arrowSize/2, p.y - h + arrowSize); ctx.lineTo(p.x + arrowSize/2, p.y - h + arrowSize); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y + h + 5); ctx.lineTo(p.x - arrowSize/2, p.y + h - arrowSize); ctx.lineTo(p.x + arrowSize/2, p.y + h - arrowSize); ctx.fill();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y - h + 5); ctx.lineTo(p.x - arrowSize/2, p.y - h - arrowSize); ctx.lineTo(p.x + arrowSize/2, p.y - h - arrowSize); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y + h - 5); ctx.lineTo(p.x - arrowSize/2, p.y + h + arrowSize); ctx.lineTo(p.x + arrowSize/2, p.y + h + arrowSize); ctx.fill();
+                }
+            } else {
+                // 鏡の中心点
+                ctx.fillStyle = '#2c3e50';
+                ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // 焦点 (f, f') の描画
+            let f_abs = Math.abs(f);
+            ctx.fillStyle = focusColor; // 焦点の色
+            ctx.font = 'italic bold 16px Arial';
+
+            if (!isMirror) {
+                let f1 = toScreen(x - f_abs, 0);
+                let f2 = toScreen(x + f_abs, 0);
+                ctx.beginPath(); ctx.arc(f1.x, f1.y, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(f2.x, f2.y, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillText('f', f1.x - 4, f1.y + 20);
+                ctx.fillText('f', f2.x - 4, f2.y + 20);
+
+                // 単一レンズモードの場合、焦点距離の2倍の位置(2f)に印をつける（テキストは非表示）
+                if (state.mode === 'single') {
+                    let f1_2 = toScreen(x - f_abs * 2, 0);
+                    let f2_2 = toScreen(x + f_abs * 2, 0);
+                    ctx.beginPath(); ctx.arc(f1_2.x, f1_2.y, 3, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(f2_2.x, f2_2.y, 3, 0, Math.PI * 2); ctx.fill();
+                }
+            } else {
+                // 鏡は片側のみ焦点(f>0なら左、f<0なら右)
+                let f_pos = toScreen(x - f, 0); 
+                ctx.beginPath(); ctx.arc(f_pos.x, f_pos.y, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillText('f', f_pos.x - 4, f_pos.y + 20);
+
+                // 曲率中心 C (=2f) も描画（テキストは非表示）
+                let c_pos = toScreen(x - 2 * f, 0);
+                ctx.beginPath(); ctx.arc(c_pos.x, c_pos.y, 4, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        // 物体・像（矢印）の描画
+        // isVirtual: 虚像の場合は破線、半透明、矢尻白抜き
+        // isIntermediate: 中間像の場合は全体を少し薄くする
+        function drawArrowObj(ctx, x, y, color, isVirtual, isIntermediate) {
+            let pBase = toScreen(x, 0);
+            let pTip = toScreen(x, y);
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            
+            let alpha = isIntermediate ? 0.4 : 1.0;
+            if (isVirtual) alpha *= 0.6; // 虚像はさらに薄く
+            
+            if (isVirtual) {
+                ctx.setLineDash([5, 5]);
+            } else {
+                ctx.setLineDash([]);
+            }
+            ctx.globalAlpha = alpha;
+            
+            ctx.beginPath();
+            ctx.moveTo(pBase.x, pBase.y);
+            ctx.lineTo(pTip.x, pTip.y);
+            ctx.stroke();
+
+            // 矢尻
+            let dir = y > 0 ? 1 : -1;
+            // 矢印の長さを計算し、矢尻が始点を超えないようサイズを制限する
+            let arrowLength = Math.abs(pTip.y - pBase.y);
+            let headSize = Math.min(10, arrowLength * 0.8); 
+            
+            ctx.beginPath();
+            ctx.moveTo(pTip.x, pTip.y);
+            ctx.lineTo(pTip.x - headSize*0.6, pTip.y + headSize * dir);
+            ctx.lineTo(pTip.x + headSize*0.6, pTip.y + headSize * dir);
+            ctx.closePath();
+
+            if (isVirtual) {
+                ctx.fillStyle = '#fff'; // 白抜き
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = color;
+                ctx.fill();
+            }
+
+            // 状態リセット
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1.0;
+        }
+
+        // 教科書通りの代表3光線を作図する関数
+        // stopX: 指定されたX座標（次のレンズなど）で実線を止める
+        // offsetY: 重なる線を少しずらして描画するためのY軸オフセット
+        function drawSingleRayDiagram(ctx, O, L_x, f, I, color, drawIncoming, stopX, offsetY = 0) {
+            let y_Ls = [];
+            y_Ls.push(O.y); // Ray 1: 光軸に平行に入射
+            y_Ls.push(0);   // Ray 2: レンズ中心に向かって入射
+            let denom = O.x - L_x + f;
+            if (Math.abs(denom) > 1e-3) {
+                y_Ls.push(O.y * f / denom); // Ray 3: 前側焦点を通る(向かう)入射
+            }
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            let farDist = 10000 / (drawScale * userScale);
+
+            y_Ls.forEach(y_L => {
+                let pL = toScreen(L_x, y_L); pL.y += offsetY;
+
+                // 1. 入射光線の描画
+                if (drawIncoming) {
+                    if (O.x <= L_x) {
+                        // 実物体: O から L_x まで実線
+                        let pO = toScreen(O.x, O.y); pO.y += offsetY;
+                        ctx.beginPath();
+                        ctx.moveTo(pO.x, pO.y);
+                        ctx.lineTo(pL.x, pL.y);
+                        ctx.stroke();
+                    } else {
+                        // 仮想物体: 画面左から L_x まで実線、L_x から O まで破線
+                        let m_in = (O.y - y_L) / (O.x - L_x);
+                        let startX = L_x - farDist;
+                        let startY = y_L + m_in * (startX - L_x);
+                        let pStart = toScreen(startX, startY); pStart.y += offsetY;
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(pStart.x, pStart.y);
+                        ctx.lineTo(pL.x, pL.y);
+                        ctx.stroke();
+
+                        // 仮想物体への延長(破線)
+                        drawDashedLine(ctx, L_x, y_L, O.x, O.y, color, offsetY);
+                    }
+                }
+
+                // 2. 出射光線の描画
+                if (I && I.exists) {
+                    let endX_actual;
+
+                    if (stopX !== null && stopX !== undefined) {
+                        endX_actual = stopX; // 指定位置で止める
+                    } else {
+                        endX_actual = L_x + farDist; // 無限遠まで
+                    }
+
+                    let m_out = (I.y - y_L) / (I.x - L_x);
+                    let endY_actual = y_L + m_out * (endX_actual - L_x);
+
+                    let pEnd = toScreen(endX_actual, endY_actual); pEnd.y += offsetY;
+                    ctx.beginPath();
+                    ctx.moveTo(pL.x, pL.y);
+                    ctx.lineTo(pEnd.x, pEnd.y);
+                    ctx.stroke();
+
+                    if (I.x < L_x) {
+                        // 虚像の場合、I.x から L_x への延長線（破線）を引く
+                        drawDashedLine(ctx, I.x, I.y, L_x, y_L, color, offsetY);
+                    } else if (stopX !== null && stopX !== undefined && I.x > stopX) {
+                        // 実像だが stopX で切られた場合、stopX から像 I への破線を引く (仮想物体の位置を示す)
+                        drawDashedLine(ctx, stopX, endY_actual, I.x, I.y, color, offsetY);
+                    }
+
+                } else if (I) {
+                    // 像が無限遠 (平行光線)
+                    let m_in = (O.x <= L_x) ? (y_L - O.y) / (L_x - O.x) : (O.y - y_L) / (O.x - L_x);
+                    let m_out = m_in - y_L / f; // 薄肉レンズの式に基づく角度変化
+                    
+                    let endX_actual = stopX !== null && stopX !== undefined ? stopX : L_x + farDist;
+                    let endY_actual = y_L + m_out * (endX_actual - L_x);
+                    
+                    let pEnd = toScreen(endX_actual, endY_actual); pEnd.y += offsetY;
+                    ctx.beginPath();
+                    ctx.moveTo(pL.x, pL.y);
+                    ctx.lineTo(pEnd.x, pEnd.y);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        // 球面鏡用の代表3光線を作図する関数（反射点で曲面に沿うようにオフセットを適用）
+        function drawMirrorRayDiagram(ctx, O, L_x, f, I, color, h_phys, type) {
+            let h = h_phys * drawScale * userScale; // スケール適用
+            let y_Ls = [];
+            y_Ls.push(O.y); // Ray 1: 光軸に平行に入射
+            y_Ls.push(0);   // Ray 2: 鏡の中心に入射
+            let denom = O.x - (L_x - f);
+            if (Math.abs(denom) > 1e-3) {
+                // Ray 3: 焦点(実焦点または虚焦点)に向かう光線
+                let m_in3 = (0 - O.y) / (L_x - f - O.x);
+                let y3 = O.y + m_in3 * (L_x - O.x);
+                y_Ls.push(y3); 
+            }
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            let farDist = 10000 / (drawScale * userScale);
+
+            // 湾曲の度合いの計算
+            let w = 25; 
+            let dw = (type === 'concave_mirror') ? -w : w;
+
+            y_Ls.forEach((y_L, index) => {
+                let pL_center = toScreen(L_x, y_L);
+                let p_center_y = toScreen(L_x, 0).y;
+                let dy_screen = pL_center.y - p_center_y;
+                
+                // 曲面に対するY座標の比率tを計算 (0〜1)
+                let t = (dy_screen + h) / (2 * h);
+                let clamped_t = Math.max(0, Math.min(1, t)); 
+                
+                // 曲面のカーブに合わせたX座標のオフセットを計算
+                let curve_dx = dw * Math.pow(1 - 2 * clamped_t, 2);
+                
+                // 実際の反射点
+                let pL = { x: pL_center.x + curve_dx, y: pL_center.y };
+
+                // 1. 入射光線の描画 (左から右の鏡の曲面上へ)
+                let pO = toScreen(O.x, O.y);
+                ctx.beginPath();
+                ctx.moveTo(pO.x, pO.y);
+                ctx.lineTo(pL.x, pL.y);
+                ctx.stroke();
+
+                // 2. 出射光線の描画 (反射して左へ戻る)
+                if (I && I.exists) {
+                    let pI = toScreen(I.x, I.y);
+                    let dx_screen = pI.x - pL.x;
+                    let dy_screen_out = pI.y - pL.y;
+                    
+                    let endX_screen = pL.x - farDist * drawScale;
+                    let endY_screen = pL.y + (dy_screen_out / dx_screen) * (endX_screen - pL.x);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(pL.x, pL.y);
+                    
+                    if (I.x > L_x) {
+                        // 虚像 (鏡の右側)
+                        ctx.lineTo(endX_screen, endY_screen);
+                        ctx.stroke();
+                        
+                        // 虚像への延長線(破線)
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 1.5;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(pL.x, pL.y);
+                        ctx.lineTo(pI.x, pI.y);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    } else {
+                        // 実像
+                        ctx.lineTo(endX_screen, endY_screen);
+                        ctx.stroke();
+                    }
+                } else if (I) {
+                    // 像が無限遠の場合 (近似の式に沿って傾きだけ計算)
+                    let m_out = 0;
+                    if (index === 0) { // 平行入射 -> 焦点を通るように反射
+                        m_out = O.y / f;
+                    } else if (index === 1) { // 中心入射 -> 光軸対称に反射
+                        let m_in = (0 - O.y) / (L_x - O.x);
+                        m_out = -m_in;
+                    } else if (index === 2) { // 焦点に向かって入射 -> 平行に反射
+                        m_out = 0;
+                    }
+                    
+                    let endX_actual = L_x - farDist;
+                    let endY_actual = y_L + m_out * (endX_actual - L_x);
+                    let pEnd_approx = toScreen(endX_actual, endY_actual);
+                    let pL_approx = toScreen(L_x, y_L);
+                    
+                    // 近似に基づいたスクリーン上での傾き
+                    let slope_screen = (pEnd_approx.y - pL_approx.y) / (pEnd_approx.x - pL_approx.x);
+                    
+                    let endX_screen = pL.x - farDist * drawScale;
+                    let endY_screen = pL.y + slope_screen * (endX_screen - pL.x);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(pL.x, pL.y);
+                    ctx.lineTo(endX_screen, endY_screen);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        // --- メイン描画ループ ---
+        function render() {
+            // キャンバスのクリア
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // レンズと物体の基本設定
+            let f1 = getF(state.type1, state.f1_val);
+            let x_L1 = 0; // L1は原点とする
+            let objX = x_L1 - state.a;
+            let objY = state.h;
+            
+            let isMirror = state.type1.includes('mirror');
+
+            // L1による像(I1)の計算
+            let I1 = calcLens(objX, objY, x_L1, f1, isMirror);
+
+            let f2 = getF(state.type2, state.f2_val);
+            let x_L2 = x_L1 + state.d;
+            let I2 = null;
+
+            // L2による像(I2)の計算（組み合わせモード時。鏡の場合は組み合わせは無い）
+            if (state.mode === 'combined' && !isMirror) {
+                if (I1.exists) {
+                    // I1を新たな物体としてL2で像を作る
+                    I2 = calcLens(I1.x, I1.y, x_L2, f2, false);
+                } else {
+                    // I1が無限遠（平行光線）の場合
+                    let b2 = f2;
+                    let imgX = x_L2 + b2;
+                    let imgY = - objY * (f2 / f1);
+                    I2 = { x: imgX, y: imgY, exists: true, a: Infinity, b: b2, m: (f2/f1) };
+                }
+            }
+
+            // --- レンズの高さ計算（光線が必ずレンズを横切るように） ---
+            let max_y_L1 = Math.abs(objY); 
+            let denom = objX - x_L1 + f1;
+            if (Math.abs(denom) > 1e-3) {
+                let y3 = objY * f1 / denom;
+                max_y_L1 = Math.max(max_y_L1, Math.abs(y3));
+            }
+            let h_L1_phys = Math.max(180, max_y_L1 + 30);
+
+            let h_L2_phys = 180;
+            if (state.mode === 'combined') {
+                let max_y_L2 = 0;
+                // Ray 1 (光軸に平行に入射 -> 焦点を通るように屈折)
+                max_y_L2 = Math.max(max_y_L2, Math.abs(objY * (1 - state.d / f1)));
+                // Ray 2 (中心を通る)
+                max_y_L2 = Math.max(max_y_L2, Math.abs(-objY * state.d / state.a));
+                // Ray 3 (焦点を通る -> 平行に屈折)
+                if (Math.abs(denom) > 1e-3) {
+                    let y3 = objY * f1 / denom;
+                    max_y_L2 = Math.max(max_y_L2, Math.abs(y3));
+                }
+                h_L2_phys = Math.max(180, max_y_L2 + 30);
+            }
+
+            // --- ここから実際の描画 ---
+
+            // 光軸の描画
+            let pLeft = toScreen(-10000, 0);
+            let pRight = toScreen(10000, 0);
+            ctx.strokeStyle = '#95a5a6';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([10, 5]);
+            ctx.beginPath();
+            ctx.moveTo(pLeft.x, pLeft.y);
+            ctx.lineTo(pRight.x, pRight.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // --- レンズ/鏡の描画 ---
+            if (state.mode === 'combined' && !isMirror) {
+                drawLens(ctx, x_L1, f1, state.type1, h_L1_phys, '#3498db'); // レンズ1は青色で作図・焦点表示
+                drawLens(ctx, x_L2, f2, state.type2, h_L2_phys, '#e74c3c'); // レンズ2は赤色で作図・焦点表示
+            } else {
+                drawLens(ctx, x_L1, f1, state.type1, h_L1_phys, '#3498db'); // 単一モードも光線に合わせて青色
+            }
+
+            // --- 光線作図の描画 ---
+            if (isMirror) {
+                // 鏡モードの作図
+                drawMirrorRayDiagram(ctx, {x: objX, y: objY}, x_L1, f1, I1, '#3498db', h_L1_phys, state.type1);
+            } else if (state.mode === 'single') {
+                // 単一レンズ: L1による作図光線を無限遠まで引く (青)
+                drawSingleRayDiagram(ctx, {x: objX, y: objY}, x_L1, f1, I1, '#3498db', true, null, 0);
+            } else {
+                // 組み合わせレンズ:
+                // 1. 物体から出た光がレンズ1によって像を作る作図 (青)
+                // L2 の位置で光線を止める。
+                drawSingleRayDiagram(ctx, {x: objX, y: objY}, x_L1, f1, I1, '#3498db', true, x_L2, 0);
+
+                // 2. その像(I1)から光が出たと仮定して、レンズ2に曲げられる作図 (赤)
+                // 線が重なっていることがわかるように、赤線を少し(Y方向に+3px)ずらして描画する
+                if (I1.exists) {
+                    drawSingleRayDiagram(ctx, I1, x_L2, f2, I2, '#e74c3c', true, null, 3);
+                } else {
+                    // I1が無限遠の場合（平行光線がL2に入射する特殊ケース）
+                    let y_Ls = [objY, 0, -objY]; // 適当な高さ3本
+                    y_Ls.forEach(y_L => {
+                        let pL2 = toScreen(x_L2, y_L); pL2.y += 3; // オフセットを追加
+                        // L1からL2への水平光線
+                        let pL1 = toScreen(x_L1, y_L); pL1.y += 3;
+                        ctx.strokeStyle = '#e74c3c';
+                        ctx.beginPath(); ctx.moveTo(pL1.x, pL1.y); ctx.lineTo(pL2.x, pL2.y); ctx.stroke();
+                        // L2での屈折
+                        let m_out = 0 - y_L / f2;
+                        let endX = x_L2 + 10000 / (drawScale * userScale);
+                        let endY = y_L + m_out * (endX - x_L2);
+                        let pEnd = toScreen(endX, endY); pEnd.y += 3;
+                        ctx.beginPath(); ctx.moveTo(pL2.x, pL2.y); ctx.lineTo(pEnd.x, pEnd.y); ctx.stroke();
+                    });
+                }
+            }
+
+            // --- 物体と像の描画 ---
+            drawArrowObj(ctx, objX, objY, '#2ecc71', false, false); // 物体は緑色に変更
+
+            if (isMirror || state.mode === 'single') {
+                if (I1.exists) {
+                    drawArrowObj(ctx, I1.x, I1.y, '#3498db', I1.b < 0, false); // 像1は青
+                }
+            } else {
+                if (I1.exists) {
+                    // L1の像は途中経過なので、isIntermediate=true で少し薄くする
+                    drawArrowObj(ctx, I1.x, I1.y, '#3498db', I1.b < 0, true); // 中間像も青
+                }
+                if (I2 && I2.exists) {
+                    drawArrowObj(ctx, I2.x, I2.y, '#e74c3c', I2.b < 0, false); // 最終像は赤
+                }
+            }
+
+            // --- 倍率の右上表示 ---
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+
+            let magText = "";
+            if (isMirror || state.mode === 'single') {
+                if (I1 && I1.exists) {
+                    magText = `倍率: ${Math.abs(I1.m).toFixed(2)}`;
+                } else {
+                    magText = `倍率: -`;
+                }
+            } else {
+                if (I1 && I1.exists && I2 && I2.exists) {
+                    let total_m = I1.m * I2.m;
+                    magText = `総合倍率: ${Math.abs(total_m).toFixed(2)}`;
+                } else if (!I1.exists && I2 && I2.exists) {
+                    let total_m = f2 / f1; // I1が無限遠の場合の総合倍率
+                    magText = `総合倍率: ${Math.abs(total_m).toFixed(2)}`;
+                } else {
+                    magText = `総合倍率: -`;
+                }
+            }
+
+            let textWidth = ctx.measureText(magText).width;
+            let pad = 12;
+            let boxX = cw - textWidth - pad * 2 - 15;
+            let boxY = 15;
+            let boxH = 34;
+
+            // 背景の半透明ボックス
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(boxX, boxY, textWidth + pad * 2, boxH, 6);
+            } else {
+                ctx.rect(boxX, boxY, textWidth + pad * 2, boxH);
+            }
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // テキスト描画
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillText(magText, cw - pad - 15, boxY + 5);
+        }
+
+        // --- 初期化とイベントバインディング ---
+        function init() {
+            resizeCanvas();
+
+            // スライダーと表示値の同期用ヘルパー
+            const bindInput = (id, stateKey) => {
+                const el = document.getElementById(id);
+                const valEl = document.getElementById(id.replace('slider-', 'val-'));
+                el.addEventListener('input', (e) => {
+                    state[stateKey] = parseInt(e.target.value, 10);
+                    if (valEl) valEl.innerText = state[stateKey];
+                    requestAnimationFrame(render);
+                });
+            };
+
+            bindInput('slider-a', 'a');
+            bindInput('slider-h', 'h');
+            bindInput('slider-f1', 'f1_val');
+            bindInput('slider-f2', 'f2_val');
+            bindInput('slider-d', 'd');
+
+            // セレクトボックスのイベント
+            document.getElementById('mode-select').addEventListener('change', (e) => {
+                state.mode = e.target.value;
+                // 組み合わせモードを選んだ際に、鏡が選択されていたら凸レンズに戻す
+                if (state.mode === 'combined' && state.type1.includes('mirror')) {
+                    state.type1 = 'convex';
+                    document.getElementById('type1-select').value = 'convex';
+                }
+                document.getElementById('lens2-controls').style.display = state.mode === 'combined' ? 'block' : 'none';
+                requestAnimationFrame(render);
+            });
+
+            document.getElementById('type1-select').addEventListener('change', (e) => {
+                state.type1 = e.target.value;
+                // 鏡を選んだ場合は強制的に単一モードにする
+                if (state.type1.includes('mirror')) {
+                    state.mode = 'single';
+                    document.getElementById('mode-select').value = 'single';
+                    document.getElementById('lens2-controls').style.display = 'none';
+                }
+                requestAnimationFrame(render);
+            });
+
+            document.getElementById('type2-select').addEventListener('change', (e) => {
+                state.type2 = e.target.value;
+                requestAnimationFrame(render);
+            });
+
+            // 顕微鏡プリセットボタンのイベント
+            document.getElementById('btn-microscope').addEventListener('click', () => {
+                // 顕微鏡の仕組み: 対物レンズ(L1)で拡大された倒立実像を作り、それを接眼レンズ(L2)でさらに拡大して虚像を見る
+                state.mode = 'combined';
+                state.type1 = 'convex';
+                state.f1_val = 40;   // 焦点距離の短い対物レンズ
+                state.type2 = 'convex';
+                state.f2_val = 120;  // 接眼レンズ
+                state.a = 50;        // L1の焦点より少し外側に物体を置く
+                state.h = 15;        // スケールに収まるように高さを調整
+                state.d = 280;       // 中間像がL2の焦点の内側(前側)にできる距離に配置
+
+                // UIの更新
+                document.getElementById('mode-select').value = 'combined';
+                document.getElementById('type1-select').value = 'convex';
+                document.getElementById('type2-select').value = 'convex';
+                
+                document.getElementById('slider-a').value = 50;
+                document.getElementById('val-a').innerText = 50;
+                document.getElementById('slider-h').value = 15;
+                document.getElementById('val-h').innerText = 15;
+                
+                document.getElementById('slider-f1').value = 40;
+                document.getElementById('val-f1').innerText = 40;
+                document.getElementById('slider-f2').value = 120;
+                document.getElementById('val-f2').innerText = 120;
+                
+                document.getElementById('slider-d').value = 280;
+                document.getElementById('val-d').innerText = 280;
+                
+                document.getElementById('lens2-controls').style.display = 'block';
+
+                requestAnimationFrame(render);
+            });
+
+            // --- キャンバスのズーム・パン操作 ---
+            let lastPinchDist = null;
+            let lastPinchCenter = null;
+            let isDragging = false;
+            let lastMouseX = 0;
+            let lastMouseY = 0;
+
+            // PC用マウスホイール
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const factor = e.deltaY < 0 ? 1.05 : 0.95; 
+                
+                let oldScale = userScale;
+                userScale *= factor;
+                userScale = Math.max(0.1, Math.min(userScale, 10));
+
+                userOffsetX = x - (x - userOffsetX) * (userScale / oldScale);
+                userOffsetY = y - (y - userOffsetY) * (userScale / oldScale);
+                
+                requestAnimationFrame(render);
+            }, { passive: false });
+
+            // PC用ドラッグ移動
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    userOffsetX += (e.clientX - lastMouseX);
+                    userOffsetY += (e.clientY - lastMouseY);
+                    lastMouseX = e.clientX;
+                    lastMouseY = e.clientY;
+                    requestAnimationFrame(render);
+                }
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            // スマホ用ピンチズーム・2本指パン移動
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    e.preventDefault(); // 2本指の時だけブラウザ動作を止める
+                    lastPinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    lastPinchCenter = {
+                        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+                        y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+                    };
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    const center = {
+                        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+                        y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+                    };
+
+                    if (lastPinchDist) {
+                        const factor = dist / lastPinchDist;
+                        const rect = canvas.getBoundingClientRect();
+                        
+                        let oldScale = userScale;
+                        userScale *= factor;
+                        userScale = Math.max(0.1, Math.min(userScale, 10));
+
+                        let centerX = center.x - rect.left;
+                        let centerY = center.y - rect.top;
+
+                        userOffsetX = centerX - (centerX - userOffsetX) * (userScale / oldScale);
+                        userOffsetY = centerY - (centerY - userOffsetY) * (userScale / oldScale);
+
+                        userOffsetX += (center.x - lastPinchCenter.x);
+                        userOffsetY += (center.y - lastPinchCenter.y);
+                    }
+                    lastPinchDist = dist;
+                    lastPinchCenter = center;
+                    requestAnimationFrame(render);
+                }
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', (e) => {
+                if (e.touches.length < 2) {
+                    lastPinchDist = null;
+                    lastPinchCenter = null;
+                }
+            }, { passive: false });
+
+            // 初期描画
+            render();
+        }
+
+        // 起動
+        init();
+
+    </script>
+</body>
+</html>
